@@ -26,6 +26,9 @@ nav button{flex:1 1 auto;white-space:nowrap}nav button.on{background:var(--ac);c
 .tl{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:10px 0}
 .tl div{background:var(--sf);border:1px solid var(--ln);border-radius:8px;padding:10px;color:var(--mut);font-size:13px}
 .tl b{display:block;font-size:26px;color:var(--ink)}.tl .pay{background:var(--ac);border-color:var(--ac);color:var(--on)}.tl .pay b{color:var(--on)}.tl.c4{grid-template-columns:repeat(4,1fr)}.tl.c4 b{font-size:22px}
+body{background-size:cover;background-position:center;background-attachment:fixed}
+.lg{height:36px;max-width:120px;object-fit:contain;border-radius:6px}
+input[type=checkbox]{flex:none;width:20px;height:20px;padding:0}input[type=file]{border:0;padding:6px 0;background:none}
 .msg{background:var(--bg);border-left:4px solid var(--ac);padding:8px 10px;margin:6px 0;border-radius:4px}
 .note{background:var(--sf);border:1px solid var(--ln);border-left:4px solid var(--ac);border-radius:8px;padding:10px;margin:0 0 10px}
 .n1{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--ln)}.n1 time{color:var(--mut);min-width:48px}
@@ -50,7 +53,7 @@ const pw=(p,c)=>c?p+'#ruta':p;
 const day=()=>new Date().toLocaleDateString('sv-SE'),f=n=>'$'+Math.round(n||0).toLocaleString('es-CO');
 const pin=()=>{let p;do p=String(1000+Math.random()*9000|0);while(/^(\d)\1+$/.test(p)||'0123456789'.includes(p)||'9876543210'.includes(p));return p};
 const ST=['Pendiente','Asignado','En camino','Entregado'];
-let P=null,CO=null,cos=[],couriers=[],orders=[],notes=[],tab='ped',msg='',CF=null,HC=null,wl={},unsub=[];
+let P=null,CO=null,cos=[],couriers=[],orders=[],notes=[],BR=null,ED=null,pend={logo:'',bg:''},tab='ped',msg='',CF=null,HC=null,wl={},unsub=[];
 const vis=o=>o.st<3||(o.f||o.d)==day();
 const cn=id=>(couriers.find(c=>c.id==id)||{}).name||'ex domiciliario';
 const queue=()=>couriers.filter(c=>c.q).sort((a,b)=>a.q.toMillis()-b.q.toMillis());
@@ -67,16 +70,16 @@ async function mkUser(u,c,p){const a=initializeApp(CFG,'s'+Date.now()),x=getAuth
 /* ---------- vistas ---------- */
 const login=()=>`<div class="card"><h1>${BRAND}</h1><div class="row"><input id="lc" autocapitalize="none" placeholder="Empresa"><input id="lu" autocapitalize="none" placeholder="Usuario"><input id="lp" type="password" inputmode="numeric" placeholder="Clave"><button class="pr" data-a="login">Entrar</button></div><p class="bad">${esc(msg)}</p></div>`;
 
-const sup=()=>`<div class="card"><b>Nueva empresa</b><div class="row"><input id="cn" placeholder="Nombre"><input id="cc" autocapitalize="none" placeholder="Código (letras y números)"><input id="au" autocapitalize="none" placeholder="Usuario del administrador"><input id="ap" inputmode="numeric" maxlength="4" placeholder="Clave de 4 dígitos"><button class="pr" data-a="newCo">Crear</button></div></div>`
-+(cos.length?cos.map(c=>`<div class="card"><div class="hd"><b>${esc(c.name)}</b><span class="mut">${esc(c.id)}</span></div><div class="mut">Administrador: ${esc(c.adm)}</div><div class="row">${CF==c.id?`<span>¿Eliminar?</span><button class="dg" data-a="delCo" data-id="${c.id}">Sí</button><button data-a="no">No</button>`:`<button data-a="ask" data-id="${c.id}">Eliminar</button>`}</div></div>`).join(''):'<p class="mut">Sin empresas.</p>');
+const sup=()=>ED?editor():`<div class="card"><b>Nueva empresa</b><div class="row"><input id="cn" placeholder="Nombre"><input id="cc" autocapitalize="none" placeholder="Código (letras y números)"><input id="au" autocapitalize="none" placeholder="Usuario del administrador"><input id="ap" inputmode="numeric" maxlength="4" placeholder="Clave de 4 dígitos"><button class="pr" data-a="newCo">Crear</button></div></div>`
++(cos.length?cos.map(c=>`<div class="card"><div class="hd"><b>${esc(c.name)}</b><span class="mut">${esc(c.id)}</span></div><div class="mut">Administrador: ${esc(c.adm)}</div><div class="row"><button data-a="edit" data-id="${c.id}">Personalizar</button>${CF==c.id?`<span>¿Eliminar?</span><button class="dg" data-a="delCo" data-id="${c.id}">Sí</button><button data-a="no">No</button>`:`<button data-a="ask" data-id="${c.id}">Eliminar</button>`}</div></div>`).join(''):'<p class="mut">Sin empresas.</p>');
 
 const oCard=o=>{const a=o.st==0?`<button class="pr" data-a="asg" data-id="${o.id}">Asignar al siguiente de la fila</button><button data-a="canc" data-id="${o.id}">Cancelar pedido</button>`:`<span class="mut">${o.st==3?'Entregó ':''}${esc(cn(o.c))}</span>`;
  return `<div class="card"><div class="hd"><b>#${o.n} ${esc(o.cl)}</b><span class="pill s${o.st}">${ST[o.st]}</span></div><div>Recoger: ${esc(o.di)}</div><div>Entregar: ${o.en?esc(o.en):'<span class="mut">Por confirmar</span>'}</div>${o.ms?`<div class="mut">Mensaje: ${esc(o.ms)}</div>`:''}<div class="mut">Vehículo: ${esc(o.vh)}${o.vl?'. Valor '+f(o.vl)+' ('+esc(o.fp)+')':''}${o.tl?'. Tel: '+esc(o.tl):''}</div><div class="row">${a}</div></div>`};
 
 const aPed=()=>{const L=orders.filter(vis).sort((a,b)=>(a.st==3)-(b.st==3)||b.n-a.n);
- return `<div class="tl c4"><div>Pedidos<b>${L.length}</b></div><div>Abiertos<b>${L.filter(o=>o.st<3).length}</b></div><div>Entregados<b>${L.filter(o=>o.st==3).length}</b></div><div>En fila<b>${queue().length}</b></div></div><div class="card"><b>Nuevo pedido</b><div class="row"><input id="cl" placeholder="Nombre del cliente (opcional)"><input id="tl" type="tel" inputmode="tel" placeholder="Teléfono (opcional)"><input class="w" id="di" placeholder="Dirección de recogida (obligatoria)"><input class="w" id="en" placeholder="Dirección de entrega (opcional)"><input class="w" id="ms" maxlength="200" placeholder="Mensaje para el domiciliario (opcional)"><input id="vl" type="number" inputmode="numeric" placeholder="Valor del pedido"><select id="fp"><option>Cobrar al entregar</option><option>Cobrar en la recogida</option><option>Ya está pagado</option></select><select id="ov"><option>Moto</option><option>Bicicleta</option><option>Cualquiera</option></select><button class="pr" data-a="newO">Crear pedido</button></div></div>`+(L.length?L.map(oCard).join(''):'<p class="mut">Sin pedidos hoy.</p>')};
+ return `<div class="tl c4"><div>Pedidos<b>${L.length}</b></div><div>Abiertos<b>${L.filter(o=>o.st<3).length}</b></div><div>Entregados<b>${L.filter(o=>o.st==3).length}</b></div><div>En fila<b>${queue().length}</b></div></div><div class="card"><b>Nuevo pedido</b><div class="row"><input id="cl" placeholder="Nombre del cliente (opcional)"><input id="tl" type="tel" inputmode="tel" placeholder="Teléfono (opcional)"><input class="w" id="di" placeholder="Dirección de recogida (obligatoria)"><input class="w" id="en" placeholder="Dirección de entrega (opcional)"><input class="w" id="ms" maxlength="200" placeholder="Mensaje para el domiciliario (opcional)"><input id="vl" type="number" inputmode="numeric" placeholder="Valor del pedido"><select id="fp"><option>Cobrar al entregar</option><option>Cobrar en la recogida</option><option>Ya está pagado</option></select><select id="ov">${VH().concat('Cualquiera').map(x=>`<option>${esc(x)}</option>`).join('')}</select><button class="pr" data-a="newO">Crear pedido</button></div></div>`+(L.length?L.map(oCard).join(''):'<p class="mut">Sin pedidos hoy.</p>')};
 
-const aDom=()=>`<div class="card"><b>Agregar domiciliario</b><div class="row"><input id="nm" placeholder="Nombre"><input id="us" autocapitalize="none" placeholder="Usuario"><input id="pn" inputmode="numeric" maxlength="4" placeholder="Clave (4 dígitos, vacío = automática)"><select id="vh"><option>Moto</option><option>Bicicleta</option></select><button class="pr" data-a="newC">Agregar</button></div></div>`
+const aDom=()=>`<div class="card"><b>Agregar domiciliario</b><div class="row"><input id="nm" placeholder="Nombre"><input id="us" autocapitalize="none" placeholder="Usuario"><input id="pn" inputmode="numeric" maxlength="4" placeholder="Clave (4 dígitos, vacío = automática)"><select id="vh">${VH().map(x=>`<option>${esc(x)}</option>`).join('')}</select><button class="pr" data-a="newC">Agregar</button></div></div>`
 +couriers.map(c=>{const p=queue().findIndex(x=>x.id==c.id),run=busy(c.id);
  return `<div class="card"><div class="hd"><b>${esc(c.name)}</b><span class="pill ${run?'s2':p>=0?'s3':''}">${run?'En ruta':p>=0?'En fila #'+(p+1):'Fuera de la fila'}</span></div><div class="mut">${esc(c.v)}. Usuario: ${esc(c.u)}. Entregas hoy: ${orders.filter(o=>o.c==c.id&&o.st==3&&vis(o)).length}</div><div class="row">${p>=0?`<button data-a="leaveA" data-id="${c.id}">Sacar de la fila</button>`:''}${CF==c.id?`<span class="mut">¿Eliminar a ${esc(c.name)}?</span><button class="dg" data-a="delC" data-id="${c.id}">Sí, eliminar</button><button data-a="no">No</button>`:`<button data-a="ask" data-id="${c.id}">Eliminar</button>`}</div></div>`}).join('');
 
@@ -87,13 +90,39 @@ const aLiq=()=>{const t=day(),pc=CO.pct??30,sum=a=>a.reduce((x,o)=>x+(o.vl||0),0
  const PD=sum(orders.filter(o=>o.st==3&&o.pg&&(o.f||o.d)==t))*pc/100;
  return `<div class="card"><b>Liquidación de hoy</b><div class="row"><label class="mut" for="pc">Porcentaje</label><input id="pc" type="number" min="0" max="100" value="${pc}"></div><div class="tw"><table><tr><th></th><th>Entregas</th><th>Pedidos</th><th>A pagar</th><th></th></tr>${rows.map(r=>`<tr><td>${esc(r.c.name)}</td><td>${r.n}</td><td>${f(r.v)}</td><td><b>${f(r.p)}</b></td><td>${r.n?`<button class="pr" data-a="pay" data-id="${r.c.id}">Pagado</button>`:'Al día'}</td></tr>`).join('')}<tr><td><b>Total</b></td><td>${rows.reduce((a,r)=>a+r.n,0)}</td><td>${f(rows.reduce((a,r)=>a+r.v,0))}</td><td><b>${f(rows.reduce((a,r)=>a+r.p,0))}</b></td><td></td></tr></table></div><p class="mut">Pagado hoy: ${f(PD)}</p></div><div class="card"><b>Cambiar mi clave</b><div class="row"><input id="np" inputmode="numeric" maxlength="4" placeholder="Nueva clave de 4 dígitos"><button data-a="pass">Guardar clave</button></div></div>`};
 
+const VH=()=>(CO&&CO.cfg&&CO.cfg.vehicles)||['Moto','Bicicleta'];
+const mod=k=>!(CO&&CO.cfg&&CO.cfg.mods&&CO.cfg.mods[k]===false);
+const TV=['bg','sf','ink','ac','on'];
+function applyTheme(){const st=document.documentElement.style,co=P&&P.role!='super'&&CO,t=co&&CO.theme;
+ TV.forEach(k=>st.removeProperty('--'+k));st.removeProperty('--mut');st.removeProperty('--ln');
+ if(t&&t.use){TV.forEach(k=>t[k]&&st.setProperty('--'+k,t[k]));st.setProperty('--mut','color-mix(in srgb,var(--ink) 55%,var(--bg))');st.setProperty('--ln','color-mix(in srgb,var(--ink) 15%,var(--bg))')}
+ document.body.style.backgroundImage=co&&BR&&BR.bg?`url(${BR.bg})`:'';
+ document.title=(co&&CO.name)||BRAND}
+const img2url=(file,max,q)=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const k=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);res(c.toDataURL(max<=300?'image/png':'image/jpeg',q))};i.onerror=rej;i.src=r.result};r.onerror=rej;r.readAsDataURL(file)});
+const readTheme=async file=>{try{const j=JSON.parse(await file.text()),c=j.colores||{},m=j.modulos||{},hx=/^#[0-9a-f]{6}$/i,g=i=>document.getElementById(i),mp={bg:'fondo',sf:'tarjeta',ink:'texto',ac:'acento',on:'texto_acento'};let any=0;
+ if(j.nombre)g('e_n').value=String(j.nombre).slice(0,60);
+ if(Array.isArray(j.vehiculos)&&j.vehiculos.length)g('e_v').value=j.vehiculos.join(', ');
+ for(const k in mp)if(hx.test(c[mp[k]]||'')){g('e_'+k).value=c[mp[k]];any=1}
+ if(any)g('e_use').checked=true;
+ for(const[k,n]of[['sem','horarios'],['his','historial'],['not','avisos'],['liq','liquidacion']])if(typeof m[n]=='boolean')g('e_m_'+k).checked=m[n];
+ msg='Tema leído. Revisa y toca Guardar.'}catch(e){msg='El archivo de tema no es válido.'}R()};
+const editor=()=>{const c=cos.find(x=>x.id==ED)||{},t=c.theme||{},cf=c.cfg||{},m=cf.mods||{},ck=k=>m[k]===false?'':' checked',vv=(cf.vehicles||['Moto','Bicicleta']).join(', ');
+ const col=(id,l,d)=>`<label class="mut" style="flex:1 1 120px">${l}<input type="color" id="${id}" style="width:100%;height:42px;padding:2px" value="${t[d[0]]||d[1]}"></label>`;
+ return `<div class="card"><div class="hd"><b>Personalizar ${esc(c.name)}</b><button data-a="noEd">Cancelar</button></div>
+ <div class="row"><input class="w" id="e_n" placeholder="Nombre de la empresa" value="${esc(c.name)}"><input class="w" id="e_v" placeholder="Vehículos separados por coma" value="${esc(vv)}"></div>
+ <div class="row"><label class="w"><input type="checkbox" id="e_use"${t.use?' checked':''}> Usar colores propios</label>${col('e_bg','Fondo',['bg','#f6f7f8'])}${col('e_sf','Tarjetas',['sf','#ffffff'])}${col('e_ink','Texto',['ink','#1c1f23'])}${col('e_ac','Botones',['ac','#1f2933'])}${col('e_on','Texto de botones',['on','#ffffff'])}</div>
+ <div class="row"><label class="mut w">Logo (imagen)<input type="file" id="e_logo" accept="image/*"></label><span>${pend.logo?`<img class="lg" alt="" src="${pend.logo}">`:'<span class="mut">Sin logo</span>'}</span><button data-a="rmLogo">Quitar logo</button></div>
+ <div class="row"><label class="mut w">Imagen de fondo<input type="file" id="e_bgimg" accept="image/*"></label><span class="mut">${pend.bg?'Fondo cargado':'Sin fondo'}</span><button data-a="rmBg">Quitar fondo</button></div>
+ <div class="row"><label class="mut w">Archivo de tema (.json)<input type="file" id="e_json" accept=".json,application/json"></label></div>
+ <div class="row"><b class="w">Módulos</b><label><input type="checkbox" id="e_m_sem"${ck('sem')}> Horarios</label><label><input type="checkbox" id="e_m_his"${ck('his')}> Historial</label><label><input type="checkbox" id="e_m_not"${ck('not')}> Avisos</label><label><input type="checkbox" id="e_m_liq"${ck('liq')}> Liquidación</label></div>
+ <div class="row"><button class="pr" data-a="saveCo">Guardar</button></div></div>`};
 const aSem=()=>{const c=couriers.find(x=>x.id==HC)||couriers[0];if(!c)return'<p class="mut">Sin domiciliarios.</p>';const w=wk(c),L=['Entrada','Salida a descanso','Regreso','Salida'];
  return `<div class="card"><div class="row"><label class="mut" for="hs">Horario de la semana de</label><select id="hs">${couriers.map(x=>`<option value="${x.id}"${x.id==c.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></div></div>`
  +DF.map((D,d)=>{const t=w[d];return `<div class="card"><div class="hd"><b>${D}</b><button data-a="rest" data-id="${c.id}" data-d="${d}">${t?'Marcar descanso':'Poner horario'}</button></div>`+(t?`<div class="row">${t.map((v,j)=>`<label class="mut" style="flex:1 1 110px">${L[j]}<input type="time" style="width:100%" id="w${d}_${j}" value="${v}" data-w="${d},${j}" data-c="${c.id}"></label>`).join('')}</div>${t[0]&&t[3]&&t[0]>=t[3]?'<p class="bad">La salida debe ser después de la entrada.</p>':''}`:'<p class="mut">Día de descanso.</p>')+`</div>`}).join('')};
 const aHis=()=>{const G={};orders.filter(o=>!vis(o)).forEach(o=>{const k=o.f||o.d;(G[k]=G[k]||[]).push(o)});const ks=Object.keys(G).sort().reverse();
  if(!ks.length)return'<div class="card"><b>Historial</b><p class="mut">Sin pedidos anteriores.</p></div>';
- return ks.map(k=>{const L=G[k],t=L.reduce((a,o)=>a+(o.vl||0),0),un=L.filter(o=>!o.pg).reduce((a,o)=>a+(o.vl||0),0)*(CO.pct??30)/100;
-  return `<details class="card"><summary><b>${new Date(k+'T12:00:00').toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</b>: ${L.length} pedidos, ${f(t)}${un?', por pagar '+f(un):', todo pagado'}</summary>`+(un?`<div class="row"><button class="pr" data-a="payD" data-k="${k}">Marcar día como pagado</button></div>`:'')+L.map(o=>`<div class="n1"><time>#${o.n}</time><span>${esc(o.cl)}, ${esc(o.di)}${o.en?' a '+esc(o.en):''}. ${esc(cn(o.c))}, ${f(o.vl)}${o.pg?' (pagado)':''}</span></div>`).join('')+`</details>`}).join('')};
+ return ks.map(k=>{const L=G[k],t=L.reduce((a,o)=>a+(o.vl||0),0),un=mod('liq')?L.filter(o=>!o.pg).reduce((a,o)=>a+(o.vl||0),0)*(CO.pct??30)/100:0;
+  return `<details class="card"><summary><b>${new Date(k+'T12:00:00').toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</b>: ${L.length} pedidos, ${f(t)}${mod('liq')?(un?', por pagar '+f(un):', todo pagado'):''}</summary>`+(un?`<div class="row"><button class="pr" data-a="payD" data-k="${k}">Marcar día como pagado</button></div>`:'')+L.map(o=>`<div class="n1"><time>#${o.n}</time><span>${esc(o.cl)}, ${esc(o.di)}${o.en?' a '+esc(o.en):''}. ${esc(cn(o.c))}, ${f(o.vl)}${o.pg?' (pagado)':''}</span></div>`).join('')+`</details>`}).join('')};
 const nList=adm=>{const L=nts().filter(n=>n.d==day());return `<div class="card"><b>Avisos de hoy</b>`+(L.length?L.map(n=>`<div class="n1"><time>${esc(n.h)}</time><span>${adm&&n.to?'Para '+esc(cn(n.to))+': ':''}${esc(n.t)}</span></div>`).join(''):'<p class="mut">Sin avisos.</p>')+`</div>`};
 const aNot=()=>nList(1),cNot=()=>nList(0);
 const cSem=()=>{const c=couriers.find(x=>x.id==auth.currentUser.uid);if(!c)return'';const w=wk(c),hoy=(new Date().getDay()+6)%7,T=v=>v?t12(v):'';
@@ -102,9 +131,9 @@ const cCard=o=>`<div class="card"><div class="hd"><b>#${o.n} ${esc(o.cl)}</b><sp
 
 const cPed=()=>{const t=day(),pc=CO.pct??30,done=orders.filter(o=>o.st==3&&(o.f||o.d)==t),act=orders.filter(o=>o.st==1||o.st==2),p=queue().findIndex(x=>x.id==auth.currentUser.uid),
  pend=done.filter(o=>!o.pg).reduce((a,o)=>a+(o.vl||0),0)*pc/100;
- return `<div class="hd"><b>Hola, ${esc(P.name)}</b><span class="pill ${act.length?'s2':p>=0?'s3':''}">${act.length?'En ruta':p>=0?'En fila #'+(p+1):'Fuera de la fila'}</span></div><div class="tl"><div>Domicilios hoy<b>${done.length}</b></div><div>En curso<b>${act.length}</b></div><div>Valor de pedidos<b>${f(done.reduce((a,o)=>a+(o.vl||0),0))}</b></div><div class="pay">Debes pagar (${pc}%)<b>${f(pend)}</b></div></div>`
+ return `<div class="hd"><b>Hola, ${esc(P.name)}</b><span class="pill ${act.length?'s2':p>=0?'s3':''}">${act.length?'En ruta':p>=0?'En fila #'+(p+1):'Fuera de la fila'}</span></div><div class="tl"><div>Domicilios hoy<b>${done.length}</b></div><div>En curso<b>${act.length}</b></div><div>Valor de pedidos<b>${f(done.reduce((a,o)=>a+(o.vl||0),0))}</b></div>${mod('liq')?`<div class="pay">Debes pagar (${pc}%)<b>${f(pend)}</b></div>`:''}</div>`
  +(act.length?'<b>En curso</b>'+act.map(cCard).join(''):'<p class="mut">Sin pedidos en curso.</p>')
- +`<div class="card"><b>Entregados hoy</b>`+(done.length?done.map(o=>`<div class="n1"><time>#${o.n}</time><span>${esc(o.cl)}, ${f(o.vl)}. ${o.pg?'Pagado':'Pagas'} ${f((o.vl||0)*pc/100)}</span></div>`).join(''):'<p class="mut">Sin entregas hoy.</p>')+`</div>`};
+ +`<div class="card"><b>Entregados hoy</b>`+(done.length?done.map(o=>`<div class="n1"><time>#${o.n}</time><span>${esc(o.cl)}, ${f(o.vl)}${mod('liq')?'. '+(o.pg?'Pagado':'Pagas')+' '+f((o.vl||0)*pc/100):''}</span></div>`).join(''):'<p class="mut">Sin entregas hoy.</p>')+`</div>`};
 
 const cFila=()=>{const q=queue(),id=auth.currentUser.uid,p=q.findIndex(x=>x.id==id),run=busy(id);
  return `<div class="card"><b>Mi turno</b><p>${run?'Pedido en curso.':p>=0?'Turno #'+(p+1)+' de '+q.length:'Fuera de la fila.'}</p>${run?'':p>=0?`<button data-a="leave">Salir de la fila</button>`:`<button class="pr" data-a="arrive">Llegué, voy de turno</button>`}</div>`};
@@ -113,15 +142,15 @@ const TB={admin:[['ped','Pedidos'],['dom','Domiciliarios'],['fila','Turnos'],['s
 const V={admin:{ped:aPed,dom:aDom,fila:aFila,sem:aSem,his:aHis,not:aNot,liq:aLiq},courier:{ped:cPed,fila:cFila,sem:cSem,not:cNot},super:{ped:sup}};
 const view=()=>{if(!P)return login();
  const dl=new Date().toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
- const hd=`<div class="hd"><h1>${BRAND}</h1><button data-a="out">Salir</button></div><p class="mut">${esc(dl.charAt(0).toUpperCase()+dl.slice(1))}${CO?'. '+esc(CO.name):''}</p>`;
- const nav=`<nav>${TB[P.role].map(t=>`<button class="${tab==t[0]?'on':''}" data-a="tab" data-t="${t[0]}">${t[1]}</button>`).join('')}</nav>`;
+ const hd=`<div class="card"><div class="hd"><div style="display:flex;align-items:center;gap:8px;min-width:0">${BR&&BR.logo?`<img class="lg" alt="" src="${BR.logo}">`:''}<h1>${esc(CO?CO.name:BRAND)}</h1></div><button data-a="out">Salir</button></div><p class="mut" style="margin:6px 0 0">${esc(dl.charAt(0).toUpperCase()+dl.slice(1))}</p></div>`;
+ const nav=`<nav>${TB[P.role].filter(t=>mod(t[0])).map(t=>`<button class="${tab==t[0]?'on':''}" data-a="tab" data-t="${t[0]}">${t[1]}</button>`).join('')}</nav>`;
  if(P.role!='super'&&!CO)return hd+'<p class="mut">Cargando...</p>';
- const v=V[P.role];return hd+nav+(msg?`<p class="note">${esc(msg)}</p>`:'')+(v[tab]||v.ped)()};
+ const v=V[P.role];return hd+nav+(msg?`<p class="note">${esc(msg)}</p>`:'')+(mod(tab)&&v[tab]||v.ped)()};
 
-function R(clear){const sv={},ae=document.activeElement;
- root.querySelectorAll('[id]').forEach(i=>{if('value'in i)sv[i.id]=i.value});
+function R(clear){applyTheme();const sv={},ae=document.activeElement;
+ root.querySelectorAll('[id]').forEach(i=>{if(i.type=='file')return;if('value'in i)sv[i.id]=i.type=='checkbox'?i.checked:i.value});
  root.innerHTML=view();
- if(!clear)for(const k in sv){const i=document.getElementById(k);if(i&&'value'in i)i.value=sv[k]}
+ if(!clear)for(const k in sv){const i=document.getElementById(k);if(!i||i.type=='file'||!('value'in i))continue;if(i.type=='checkbox')i.checked=sv[k];else i.value=sv[k]}
  if(!clear&&ae&&ae.id){const i=document.getElementById(ae.id);if(i){i.focus();try{i.setSelectionRange(ae.selectionStart,ae.selectionEnd)}catch(e){}}}}
 
 /* ---------- acciones ---------- */
@@ -143,7 +172,7 @@ const A={
   await addDoc(collection(db,'companies',P.cid,'orders'),{n,cl:$('#cl').value.trim()||'Sin nombre',tl:$('#tl').value.trim(),di,en:$('#en').value.trim(),ms:$('#ms').value.trim(),fp:$('#fp').value,vl:+$('#vl').value||0,vh:$('#ov').value,st:0,c:null,d:day(),f:null,pg:false,ts:serverTimestamp()});note('Pedido #'+n+' creado para '+($('#cl').value.trim()||'Sin nombre')+'.');
   msg='';R(1)},
  asg:async d=>{const o=orders.find(x=>x.id==d.id),q=queue().find(c=>o.vh=='Cualquiera'||c.v==o.vh);
-  if(!q){msg='No hay '+(o.vh=='Moto'?'motos':o.vh=='Bicicleta'?'bicicletas':'domiciliarios')+' en la fila para el pedido #'+o.n+'.';return R()}
+  if(!q){msg='No hay '+(o.vh=='Cualquiera'?'domiciliarios':String(o.vh).toLowerCase())+' en la fila para el pedido #'+o.n+'.';return R()}
   const b=writeBatch(db);b.update(od(o.id),{c:q.id,st:1});b.update(doc(db,'companies',P.cid,'couriers',q.id),{q:null});await b.commit();msg='';note('Nuevo pedido #'+o.n+': recoge en '+o.di+(o.en?' y entrega en '+o.en:'')+'.'+(o.ms?' Mensaje: '+o.ms:''),q.id)},
  canc:async d=>{await deleteDoc(od(d.id))},
  newC:async()=>{const n=$('#nm').value.trim(),u=mk($('#us').value);let p=$('#pn').value.trim()||pin();
@@ -158,6 +187,15 @@ const A={
   const b=writeBatch(db);b.update(doc(db,'users',d.id),{active:false});b.delete(doc(db,'companies',P.cid,'couriers',d.id));await b.commit()},
  leaveA:async d=>{await updateDoc(doc(db,'companies',P.cid,'couriers',d.id),{q:null})},
  pay:async d=>{const t=day(),b=writeBatch(db);orders.filter(o=>o.c==d.id&&o.st==3&&!o.pg&&(o.f||o.d)==t).forEach(o=>b.update(od(o.id),{pg:true}));await b.commit();note('Pago registrado a '+cn(d.id)+'.')},
+ edit:async d=>{ED=d.id;const s=await getDoc(doc(db,'companies',d.id,'meta','brand'));pend=s.exists()?{logo:s.data().logo||'',bg:s.data().bg||''}:{logo:'',bg:''};R(1)},
+ noEd:()=>{ED=null;R(1)},rmLogo:()=>{pend.logo='';R()},rmBg:()=>{pend.bg='';R()},
+ saveCo:async()=>{const g=x=>document.getElementById(x),v=g('e_v').value.split(',').map(x=>x.trim()).filter(Boolean),n=g('e_n').value.trim();
+  if(!n||!v.length){msg='Pon el nombre y al menos un vehículo.';return R()}
+  if((pend.logo||'').length+(pend.bg||'').length>900000){msg='Las imágenes pesan demasiado. Usa una más pequeña.';return R()}
+  const theme={use:g('e_use').checked,bg:g('e_bg').value,sf:g('e_sf').value,ink:g('e_ink').value,ac:g('e_ac').value,on:g('e_on').value},
+   cfg={vehicles:v,mods:{sem:g('e_m_sem').checked,his:g('e_m_his').checked,not:g('e_m_not').checked,liq:g('e_m_liq').checked}},b=writeBatch(db);
+  b.update(doc(db,'companies',ED),{name:n,theme,cfg});b.set(doc(db,'companies',ED,'meta','brand'),{logo:pend.logo||'',bg:pend.bg||''});
+  await b.commit();ED=null;msg='Cambios guardados.';R(1)},
  setW:async(id,d,j,v)=>{const c=couriers.find(x=>x.id==id),t=[...(wk(c)[d]||DW)];t[j]=v;await updateDoc(doc(db,'companies',P.cid,'couriers',id),{['w.d'+d]:t});wn(id)},
  rest:async d=>{const c=couriers.find(x=>x.id==d.id),t=wk(c)[d.d];await updateDoc(doc(db,'companies',P.cid,'couriers',d.id),{['w.d'+d.d]:t?null:DW});wn(d.id)},
  payD:async d=>{const b=writeBatch(db);orders.filter(o=>!vis(o)&&(o.f||o.d)==d.k&&!o.pg).forEach(o=>b.update(od(o.id),{pg:true}));await b.commit();note('Día '+d.k+' marcado como pagado.')},
@@ -169,10 +207,13 @@ const A={
 };
 root.onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;try{await A[b.dataset.a](b.dataset)}catch(x){msg='Error: '+(x.code||x.message);R()}};
 root.onkeydown=e=>{if(e.key=='Enter'&&e.target.id=='lp')A.login()};
-root.onchange=e=>{const t=e.target;if(t.id=='pc')A.pct(t.value).catch(()=>{});else if(t.id=='hs'){HC=t.value;R(1)}else if(t.dataset.w){const[d,j]=t.dataset.w.split(',');if(t.value)A.setW(t.dataset.c,+d,+j,t.value).catch(()=>{})}};
+root.onchange=e=>{const t=e.target;if(t.id=='pc')A.pct(t.value).catch(()=>{});else if(t.id=='hs'){HC=t.value;R(1)}else if(t.dataset.w){const[d,j]=t.dataset.w.split(',');if(t.value)A.setW(t.dataset.c,+d,+j,t.value).catch(()=>{})}
+ else if(t.id=='e_logo'&&t.files[0])img2url(t.files[0],300,.9).then(u=>{pend.logo=u;R()}).catch(()=>{msg='No se pudo leer la imagen.';R()});
+ else if(t.id=='e_bgimg'&&t.files[0])img2url(t.files[0],1200,.7).then(u=>{pend.bg=u;R()}).catch(()=>{msg='No se pudo leer la imagen.';R()});
+ else if(t.id=='e_json'&&t.files[0])readTheme(t.files[0])};
 
 /* ---------- sesión y datos en tiempo real ---------- */
-onAuthStateChanged(auth,async u=>{for(const x of unsub)x();unsub=[];P=null;CO=null;cos=[];couriers=[];orders=[];notes=[];tab='ped';
+onAuthStateChanged(auth,async u=>{for(const x of unsub)x();unsub=[];P=null;CO=null;cos=[];couriers=[];orders=[];notes=[];BR=null;ED=null;tab='ped';
  if(!u){R();return}
  let s;try{s=await getDoc(doc(db,'users',u.uid))}catch(e){}
  if(!s||!s.exists()||!s.data().active){msg='Cuenta sin acceso.';await signOut(auth);return}
@@ -181,6 +222,7 @@ onAuthStateChanged(auth,async u=>{for(const x of unsub)x();unsub=[];P=null;CO=nu
  if(P.role=='super')unsub.push(onSnapshot(collection(db,'companies'),s=>{cos=s.docs.map(cp).filter(c=>c.active);R()},er));
  else{const base=doc(db,'companies',P.cid);
   unsub.push(onSnapshot(base,s=>{CO=s.exists()&&s.data().active?s.data():null;if(!CO)return er();R()},er));
+  unsub.push(onSnapshot(doc(base,'meta','brand'),s=>{BR=s.exists()?s.data():null;R()},()=>{}));
   unsub.push(onSnapshot(collection(base,'couriers'),s=>{couriers=s.docs.map(cp);R()},er));
   let nf=true;const nq=P.role=='admin'?query(collection(base,'notes'),orderBy('ts','desc'),limit(200)):query(collection(base,'notes'),where('to','==',u.uid),limit(60));
   unsub.push(onSnapshot(nq,s=>{notes=s.docs.map(cp);if(!nf&&P.role=='courier')s.docChanges().forEach(c=>{if(c.type=='added'){msg=c.doc.data().t;if(navigator.vibrate)navigator.vibrate(300)}});nf=false;R()},()=>{}));

@@ -80,7 +80,7 @@ const sup=()=>ED?editor():`<div class="card"><b>Nueva empresa</b><div class="row
 +(cos.length?cos.map(c=>`<div class="card"><div class="hd"><b>${esc(c.name)}</b><span class="mut">${esc(c.id)}</span></div><div class="mut">Administrador: ${esc(c.adm)}. Clave: ${esc(sec[c.id]||'sin registrar')}</div><div class="row"><button data-a="edit" data-id="${c.id}">Personalizar</button>${CF==c.id?`<span>¿Eliminar?</span><button class="dg" data-a="delCo" data-id="${c.id}">Sí</button><button data-a="no">No</button>`:`<button data-a="ask" data-id="${c.id}">Eliminar</button>`}</div></div>`).join(''):'<p class="mut">Sin empresas.</p>');
 
 const oCard=o=>{const cb=o.st<3?(CF==o.id?`<span class="mut">¿Cancelar?</span><button class="dg" data-a="canc" data-id="${o.id}">Sí, cancelar</button><button data-a="no">No</button>`:`<button data-a="ask" data-id="${o.id}">Cancelar pedido</button>`):'';
- const a=(o.st==0?`<button class="pr" data-a="asg" data-id="${o.id}">Asignar al siguiente de la fila</button>`:`<span class="mut">${o.st==3?'Entregó ':o.st==4?'Cancelado. ':''}${esc(cn(o.c))}</span>`)+cb;
+ const a=(o.st==0?`<button class="pr" data-a="asg" data-id="${o.id}">Asignar al siguiente de la fila</button><select id="m${o.id}" aria-label="Asignar a otra persona"><option value="">Asignar a otra persona</option>${couriers.map(c=>`<option value="${c.id}">${esc(c.name)}${busy(c.id)?' (en ruta)':queue().some(x=>x.id==c.id)?' (en fila)':''}</option>`).join('')}</select><button data-a="man" data-id="${o.id}">Asignar</button>`:`<span class="mut">${o.st==3?'Entregó ':o.st==4?'Cancelado. ':''}${esc(cn(o.c))}</span>`)+cb;
  return `<div class="card"><div class="hd"><b>#${o.n} ${esc(o.cl)}</b><span class="pill s${o.st}">${ST[o.st]}</span></div><div>Recoger: ${esc(o.di)}</div><div>Entregar: ${o.en?esc(o.en):'<span class="mut">Por confirmar</span>'}</div>${o.ms?`<div class="mut">Mensaje: ${esc(o.ms)}</div>`:''}<div class="mut">Vehículo: ${esc(o.vh)}${o.vl?'. Valor '+f(o.vl)+' ('+esc(o.fp)+')':''}${o.tl?'. Tel: '+esc(o.tl):''}</div><div class="row">${a}</div></div>`};
 
 const aPed=()=>{const L=orders.filter(vis).sort((a,b)=>(a.st>=3)-(b.st>=3)||b.n-a.n);
@@ -195,6 +195,13 @@ const A={
  asg:async d=>{const o=orders.find(x=>x.id==d.id),q=queue().find(c=>o.vh=='Cualquiera'||c.v==o.vh);
   if(!q){msg='No hay '+(o.vh=='Cualquiera'?'domiciliarios':String(o.vh).toLowerCase())+' en la fila para el pedido #'+o.n+'.';return R()}
   const b=writeBatch(db);b.update(od(o.id),{c:q.id,st:1});b.update(doc(db,'companies',P.cid,'couriers',q.id),{q:null});await b.commit();msg='';note('Nuevo pedido #'+o.n+': recoge en '+o.di+(o.en?' y entrega en '+o.en:'')+'.'+(o.ms?' Mensaje: '+o.ms:''),q.id)},
+ man:async d=>{const o=orders.find(x=>x.id==d.id),cid=document.getElementById('m'+d.id).value;
+  if(!o||o.st!=0)return;if(!cid){msg='Elige a quién asignarlo.';return R()}
+  const c=couriers.find(x=>x.id==cid);if(!c)return;const b=writeBatch(db);
+  b.update(od(o.id),{c:cid,st:1});if(c.q)b.update(doc(db,'companies',P.cid,'couriers',cid),{q:null});
+  await b.commit();msg='';
+  note('Nuevo pedido #'+o.n+': recoge en '+o.di+(o.en?' y entrega en '+o.en:'')+'.'+(o.ms?' Mensaje: '+o.ms:''),cid);
+  note('Pedido #'+o.n+' asignado a mano a '+c.name+(c.q?'':' (fuera de la fila)')+'.')},
  canc:async d=>{CF=null;const o=orders.find(x=>x.id==d.id);if(!o||o.st>2)return;if(o.st==0)await deleteDoc(od(o.id));else{await updateDoc(od(o.id),{st:4});if(o.c)await note('Pedido #'+o.n+' cancelado por el administrador.',o.c)}},
  newC:async()=>{const n=$('#nm').value.trim(),u=mk($('#us').value);let p=$('#pn').value.trim()||pin();
   if(!n||!u||!/^\d{4}$/.test(p)){msg='Completa nombre, usuario y clave de 4 dígitos.';return R()}

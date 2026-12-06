@@ -55,7 +55,7 @@ const pw=(p,c)=>c?p+'#ruta':p;
 const day=()=>new Date().toLocaleDateString('sv-SE'),f=n=>'$'+Math.round(n||0).toLocaleString('es-CO');
 const pin=()=>{let p;do p=String(1000+Math.random()*9000|0);while(/^(\d)\1+$/.test(p)||'0123456789'.includes(p)||'9876543210'.includes(p));return p};
 const ST=['Pendiente','Asignado','En camino','Entregado','Cancelado'];
-let P=null,CO=null,cos=[],couriers=[],orders=[],notes=[],pk=[],sec={},BR=null,ED=null,pend={logo:'',bg:''},tab='ped',msg='',CF=null,HC=null,wl={},unsub=[];
+let P=null,CO=null,cos=[],couriers=[],orders=[],notes=[],pk=[],cli=[],sec={},BR=null,ED=null,pend={logo:'',bg:''},tab='ped',msg='',CF=null,HC=null,wl={},unsub=[];
 const vis=o=>o.st<3||(o.f||o.d)==day();
 const cn=id=>(couriers.find(c=>c.id==id)||{}).name||'ex domiciliario';
 const queue=()=>couriers.filter(c=>c.q).sort((a,b)=>a.q.toMillis()-b.q.toMillis());
@@ -84,7 +84,7 @@ const oCard=o=>{const cb=o.st<3?(CF==o.id?`<span class="mut">¿Cancelar?</span><
  return `<div class="card"><div class="hd"><b>#${o.n} ${esc(o.cl)}</b><span class="pill s${o.st}">${ST[o.st]}</span></div><div>Recoger: ${esc(o.di)}</div><div>Entregar: ${o.en?esc(o.en):'<span class="mut">Por confirmar</span>'}</div>${o.ms?`<div class="mut">Mensaje: ${esc(o.ms)}</div>`:''}<div class="mut">Vehículo: ${esc(o.vh)}${o.vl?'. Valor '+f(o.vl)+' ('+esc(o.fp)+')':''}${o.tl?'. Tel: '+esc(o.tl):''}</div><div class="row">${a}</div></div>`};
 
 const aPed=()=>{const L=orders.filter(vis).sort((a,b)=>(a.st>=3)-(b.st>=3)||b.n-a.n);
- return `<div class="tl c4"><div>Pedidos<b>${L.filter(o=>o.st<4).length}</b></div><div>Abiertos<b>${L.filter(o=>o.st<3).length}</b></div><div>Entregados<b>${L.filter(o=>o.st==3).length}</b></div><div>En fila<b>${queue().length}</b></div></div><div class="card"><b>Nuevo pedido</b><div class="row"><input id="cl" placeholder="Nombre del cliente (opcional)"><input id="tl" type="tel" inputmode="tel" placeholder="Teléfono (opcional)"><input class="w" id="di" placeholder="Dirección de recogida (obligatoria)"><input class="w" id="en" placeholder="Dirección de entrega (opcional)"><input class="w" id="ms" maxlength="200" placeholder="Mensaje para el domiciliario (opcional)"><input id="vl" type="number" inputmode="numeric" placeholder="Valor del pedido"><select id="fp"><option>Cobrar al entregar</option><option>Cobrar en la recogida</option><option>Ya está pagado</option></select><select id="ov">${VH().concat('Cualquiera').map(x=>`<option>${esc(x)}</option>`).join('')}</select><button class="pr" data-a="newO">Crear pedido</button></div></div>`+(L.length?L.map(oCard).join(''):'<p class="mut">Sin pedidos hoy.</p>')};
+ return `<div class="tl c4"><div>Pedidos<b>${L.filter(o=>o.st<4).length}</b></div><div>Abiertos<b>${L.filter(o=>o.st<3).length}</b></div><div>Entregados<b>${L.filter(o=>o.st==3).length}</b></div><div>En fila<b>${queue().length}</b></div></div><div class="card"><b>Nuevo pedido</b><div class="row"><input id="cl" list="cll" autocomplete="off" placeholder="Nombre del cliente (opcional)"><datalist id="cll">${cli.map(c=>`<option value="${esc(c.n)}">`).join('')}</datalist><input id="tl" type="tel" inputmode="tel" placeholder="Teléfono (opcional)"><input class="w" id="di" placeholder="Dirección de recogida (obligatoria)"><input class="w" id="en" placeholder="Dirección de entrega (opcional)"><input class="w" id="ms" maxlength="200" placeholder="Mensaje para el domiciliario (opcional)"><input id="vl" type="number" inputmode="numeric" placeholder="Valor del pedido"><select id="fp"><option>Cobrar al entregar</option><option>Cobrar en la recogida</option><option>Ya está pagado</option></select><select id="ov">${VH().concat('Cualquiera').map(x=>`<option>${esc(x)}</option>`).join('')}</select><label class="w mut"><input type="checkbox" id="gc"> Guardar como cliente frecuente</label><button class="pr" data-a="newO">Crear pedido</button></div></div>`+(L.length?L.map(oCard).join(''):'<p class="mut">Sin pedidos hoy.</p>')};
 
 const aDom=()=>`<div class="card"><b>Agregar domiciliario</b><div class="row"><input id="nm" placeholder="Nombre"><input id="us" autocapitalize="none" placeholder="Usuario"><input id="pn" inputmode="numeric" maxlength="4" placeholder="Clave (4 dígitos, vacío = automática)"><select id="vh">${VH().map(x=>`<option>${esc(x)}</option>`).join('')}</select><button class="pr" data-a="newC">Agregar</button></div></div>`
 +couriers.map(c=>{const p=queue().findIndex(x=>x.id==c.id),run=busy(c.id);
@@ -129,13 +129,17 @@ const aSem=()=>{const B=HB(),c=couriers.find(x=>x.id==HC)||couriers[0],L=['Entra
  +`<button data-a="addB">Agregar horario</button>`
  +(c?`<div class="hd" style="margin:16px 0 6px"><b>Semana de</b><select id="hs" aria-label="Domiciliario">${couriers.map(x=>`<option value="${x.id}"${x.id==c.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></div>`
   +DF.map((D,d)=>`<div class="card"><div class="hd"><b>${D}</b><select data-sd="${c.id},${d}" aria-label="${D}"><option value="">Descanso</option>${B.map(b=>`<option value="${b.id}"${w[d]==b.id?' selected':''}>${esc(b.n)}</option>`).join('')}</select></div></div>`).join(''):'<p class="mut">Sin domiciliarios.</p>')};
+const aCli=()=>`<div class="card"><b>Cliente frecuente</b><div class="row"><input class="w" id="kn" placeholder="Nombre (Farmazán, ...)"><input id="kt" type="tel" inputmode="tel" placeholder="Teléfono"><input class="w" id="kd" placeholder="Dirección de recogida"><select id="kf" aria-label="Forma de pago"><option>Cobrar al entregar</option><option>Cobrar en la recogida</option><option>Ya está pagado</option></select><select id="kv" aria-label="Vehículo">${VH().concat('Cualquiera').map(x=>`<option>${esc(x)}</option>`).join('')}</select><button class="pr" data-a="newK">Guardar cliente</button></div></div>`
+ +(cli.length?cli.map(c=>`<div class="card"><div class="hd"><b>${esc(c.n)}</b></div><div class="mut">${esc(c.di||'')}${c.tl?'. Tel: '+esc(c.tl):''}. ${esc(c.fp||'')}. ${esc(c.vh||'')}</div><div class="row">${CF==c.id?`<span class="mut">¿Eliminar?</span><button class="dg" data-a="delK" data-id="${c.id}">Sí, eliminar</button><button data-a="no">No</button>`:`<button data-a="ask" data-id="${c.id}">Eliminar</button>`}</div></div>`).join(''):'<p class="mut">Sin clientes guardados.</p>');
+const fillCli=t=>{if(!t||t.id!='cl')return;const c=cli.find(x=>String(x.n).toLowerCase()==t.value.trim().toLowerCase());if(!c)return;const g=i=>document.getElementById(i);
+ g('tl').value=c.tl||'';g('di').value=c.di||'';if(c.fp)g('fp').value=c.fp;if(c.vh&&[...g('ov').options].some(o=>o.value==c.vh))g('ov').value=c.vh};
 const pvis=p=>p.st<3||(p.f||p.d)==day();
-const pset=async(p,v)=>{await updateDoc(doc(db,'companies',P.cid,'pkgs',p.id),{del:v,st:v>=p.qty?3:1,f:v>=p.qty?day():null});note(P.name+' entregó '+v+' de '+p.qty+' paquetes de '+p.emp+'.')};
+const pset=async(p,v,fin)=>{const x=fin&&v<p.qty,end=v>=p.qty||fin;await updateDoc(doc(db,'companies',P.cid,'pkgs',p.id),{del:v,st:end?3:1,f:end?day():null,fin:!!x});note(P.name+(x?' finalizó con ':' entregó ')+v+' de '+p.qty+' paquetes de '+p.emp+(x?'. No entregó '+(p.qty-v)+'.':'.'))};
 const aPaq=()=>{const L=pk.filter(pvis).sort((a,b)=>(a.st>=3)-(b.st>=3)||b.n-a.n),emps=[...new Set(pk.map(p=>p.emp))];
  return `<div class="card"><b>Nueva entrega de paquetes</b><div class="row"><input class="w" id="pe" list="pel" placeholder="Empresa de paquetería (Coordinadora, Temu...)"><datalist id="pel">${emps.map(e=>`<option value="${esc(e)}">`).join('')}</datalist><input id="pq" type="number" min="1" inputmode="numeric" placeholder="Cantidad de paquetes"><input id="pv" type="number" min="0" inputmode="numeric" placeholder="Valor por paquete"><select id="pcr" aria-label="Domiciliario">${couriers.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select><button class="pr" data-a="newP">Asignar</button></div></div>`
- +(L.length?L.map(p=>`<div class="card"><div class="hd"><b>${esc(p.emp)}</b><span class="pill s${p.st==3?3:p.del>0?2:1}">${p.st==3?'Entregado':p.del>0?'Parcial':'Asignado'}</span></div><div>${p.del} de ${p.qty} entregados. ${f(p.vu)} por paquete, total ${f(p.qty*(p.vu||0))}</div><div class="mut">${esc(cn(p.c))}</div>${p.st<3?`<div class="row">${CF==p.id?`<span class="mut">¿Quitar?</span><button class="dg" data-a="delP" data-id="${p.id}">Sí, quitar</button><button data-a="no">No</button>`:`<button data-a="ask" data-id="${p.id}">Quitar</button>`}</div>`:''}</div>`).join(''):'<p class="mut">Sin paquetes hoy.</p>')};
+ +(L.length?L.map(p=>`<div class="card"><div class="hd"><b>${esc(p.emp)}</b><span class="pill s${p.st==3?3:p.del>0?2:1}">${p.st==3?(p.del<p.qty?'Finalizado':'Entregado'):p.del>0?'Parcial':'Asignado'}</span></div><div>${p.del} de ${p.qty} entregados. ${f(p.vu)} por paquete, total ${f(p.qty*(p.vu||0))}</div>${p.fin&&p.del<p.qty?`<div class="bad">No entregó ${p.qty-p.del}</div>`:''}<div class="mut">${esc(cn(p.c))}</div>${p.st<3?`<div class="row">${CF==p.id?`<span class="mut">¿Quitar?</span><button class="dg" data-a="delP" data-id="${p.id}">Sí, quitar</button><button data-a="no">No</button>`:`<button data-a="ask" data-id="${p.id}">Quitar</button>`}</div>`:''}</div>`).join(''):'<p class="mut">Sin paquetes hoy.</p>')};
 const cPaq=()=>{const L=pk.filter(pvis).sort((a,b)=>(a.st>=3)-(b.st>=3)||b.n-a.n);
- return L.length?L.map(p=>`<div class="card"><div class="hd"><b>${esc(p.emp)}</b><span class="pill s${p.st==3?3:p.del>0?2:1}">${p.st==3?'Entregado':p.del>0?'Parcial':'Pendiente'}</span></div><div>${p.del} de ${p.qty} entregados</div><div class="mut">${f(p.vu)} por paquete. Llevas ${f(p.del*(p.vu||0))}</div>${p.st<3?`<div class="row"><input id="pd${p.id}" type="number" min="0" max="${p.qty}" inputmode="numeric" placeholder="Entregados en total" value="${p.del}"><button data-a="pdel" data-id="${p.id}">Guardar</button><button class="pr" data-a="pall" data-id="${p.id}">Entregué todos</button></div>`:''}</div>`).join(''):'<p class="mut">Sin paquetes asignados.</p>'};
+ return L.length?L.map(p=>`<div class="card"><div class="hd"><b>${esc(p.emp)}</b><span class="pill s${p.st==3?3:p.del>0?2:1}">${p.st==3?(p.del<p.qty?'Finalizado':'Entregado'):p.del>0?'Parcial':'Pendiente'}</span></div><div>${p.del} de ${p.qty} entregados</div><div class="mut">${f(p.vu)} por paquete. Llevas ${f(p.del*(p.vu||0))}</div>${p.fin&&p.del<p.qty?`<div class="bad">No entregados: ${p.qty-p.del}</div>`:''}${p.st<3?`<div class="row"><input id="pd${p.id}" type="number" min="0" max="${p.qty}" inputmode="numeric" placeholder="Entregados en total" value="${p.del}"><button data-a="pdel" data-id="${p.id}">Guardar</button><button data-a="pfin" data-id="${p.id}">Finalizar</button><button class="pr" data-a="pall" data-id="${p.id}">Entregué todos</button></div>`:''}</div>`).join(''):'<p class="mut">Sin paquetes asignados.</p>'};
 const aHis=()=>{const G={};orders.filter(o=>!vis(o)).forEach(o=>{const k=o.f||o.d;(G[k]=G[k]||[]).push(o)});const ks=Object.keys(G).sort().reverse();
  if(!ks.length)return'<div class="card"><b>Historial</b><p class="mut">Sin pedidos anteriores.</p></div>';
  return ks.map(k=>{const L=G[k],t=L.filter(o=>o.st==3).reduce((a,o)=>a+(o.vl||0),0),un=mod('liq')?L.filter(o=>o.st==3&&!o.pg).reduce((a,o)=>a+(o.vl||0),0)*(CO.pct??30)/100:0;
@@ -155,8 +159,8 @@ const cPed=()=>{const t=day(),pc=CO.pct??30,done=orders.filter(o=>o.st==3&&(o.f|
 const cFila=()=>{const q=queue(),id=auth.currentUser.uid,p=q.findIndex(x=>x.id==id),run=busy(id);
  return `<div class="card"><b>Mi turno</b><p>${run?'Pedido en curso.':p>=0?'Turno #'+(p+1)+' de '+q.length:'Fuera de la fila.'}</p>${run?'':p>=0?`<button data-a="leave">Salir de la fila</button>`:`<button class="pr" data-a="arrive">Llegué, voy de turno</button>`}</div>`};
 
-const TB={admin:[['ped','Pedidos'],['dom','Domiciliarios'],['fila','Turnos'],['sem','Horarios'],['his','Historial'],['paq','Paquetería'],['not','Avisos'],['liq','Liquidación']],courier:[['ped','Mis pedidos'],['fila','Mi turno'],['paq','Paquetes'],['sem','Mi horario'],['not','Avisos']],super:[]};
-const V={admin:{ped:aPed,dom:aDom,fila:aFila,sem:aSem,his:aHis,paq:aPaq,not:aNot,liq:aLiq},courier:{ped:cPed,fila:cFila,sem:cSem,paq:cPaq,not:cNot},super:{ped:sup}};
+const TB={admin:[['ped','Pedidos'],['cli','Clientes'],['dom','Domiciliarios'],['fila','Turnos'],['sem','Horarios'],['his','Historial'],['paq','Paquetería'],['not','Avisos'],['liq','Liquidación']],courier:[['ped','Mis pedidos'],['fila','Mi turno'],['paq','Paquetes'],['sem','Mi horario'],['not','Avisos']],super:[]};
+const V={admin:{ped:aPed,cli:aCli,dom:aDom,fila:aFila,sem:aSem,his:aHis,paq:aPaq,not:aNot,liq:aLiq},courier:{ped:cPed,fila:cFila,sem:cSem,paq:cPaq,not:cNot},super:{ped:sup}};
 const view=()=>{if(!P)return login();
  const dl=new Date().toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
  const hd=`<div class="card"><div class="hd"><div style="display:flex;align-items:center;gap:8px;min-width:0">${BR&&BR.logo?`<img class="lg" alt="" src="${BR.logo}">`:''}<h1>${esc(CO?CO.name:BRAND)}</h1></div><button data-a="out">Salir</button></div><p class="mut" style="margin:6px 0 0">${esc(dl.charAt(0).toUpperCase()+dl.slice(1))}</p></div>`;
@@ -186,7 +190,7 @@ const A={
  delCo:async d=>{CF=null;await updateDoc(doc(db,'companies',d.id),{active:false})},
  newO:async()=>{const di=$('#di').value.trim();if(!di){msg='La dirección de recogida es obligatoria.';return R()}
   const n=Math.max(0,...orders.map(o=>o.n||0))+1;
-  await addDoc(collection(db,'companies',P.cid,'orders'),{n,cl:$('#cl').value.trim()||'Sin nombre',tl:$('#tl').value.trim(),di,en:$('#en').value.trim(),ms:$('#ms').value.trim(),fp:$('#fp').value,vl:+$('#vl').value||0,vh:$('#ov').value,st:0,c:null,d:day(),f:null,pg:false,ts:serverTimestamp()});note('Pedido #'+n+' creado para '+($('#cl').value.trim()||'Sin nombre')+'.');
+  await addDoc(collection(db,'companies',P.cid,'orders'),{n,cl:$('#cl').value.trim()||'Sin nombre',tl:$('#tl').value.trim(),di,en:$('#en').value.trim(),ms:$('#ms').value.trim(),fp:$('#fp').value,vl:+$('#vl').value||0,vh:$('#ov').value,st:0,c:null,d:day(),f:null,pg:false,ts:serverTimestamp()});note('Pedido #'+n+' creado para '+($('#cl').value.trim()||'Sin nombre')+'.');if($('#gc')&&$('#gc').checked&&$('#cl').value.trim())await setDoc(doc(db,'companies',P.cid,'clients',mk($('#cl').value)||String(Date.now())),{n:$('#cl').value.trim(),tl:$('#tl').value.trim(),di,fp:$('#fp').value,vh:$('#ov').value});
   msg='';R(1)},
  asg:async d=>{const o=orders.find(x=>x.id==d.id),q=queue().find(c=>o.vh=='Cualquiera'||c.v==o.vh);
   if(!q){msg='No hay '+(o.vh=='Cualquiera'?'domiciliarios':String(o.vh).toLowerCase())+' en la fila para el pedido #'+o.n+'.';return R()}
@@ -213,6 +217,10 @@ const A={
    cfg={vehicles:v,mods:{sem:g('e_m_sem').checked,his:g('e_m_his').checked,not:g('e_m_not').checked,liq:g('e_m_liq').checked,paq:g('e_m_paq').checked}},b=writeBatch(db);
   b.update(doc(db,'companies',ED),{name:n,theme,cfg});b.set(doc(db,'companies',ED,'meta','brand'),{logo:pend.logo||'',bg:pend.bg||''});const pw0=g('e_pw').value.trim();if(/^\d{4}$/.test(pw0)){b.set(doc(db,'companies',ED,'meta','secret'),{admin:pw0});sec[ED]=pw0}
   await b.commit();ED=null;msg='Cambios guardados.';R(1)},
+ newK:async()=>{const n=$('#kn').value.trim(),di=$('#kd').value.trim();
+  if(!n||!di){msg='Escribe el nombre y la dirección de recogida del cliente.';return R()}
+  await setDoc(doc(db,'companies',P.cid,'clients',mk(n)||String(Date.now())),{n,tl:$('#kt').value.trim(),di,fp:$('#kf').value,vh:$('#kv').value});msg='Cliente guardado.';R(1)},
+ delK:async d=>{CF=null;await deleteDoc(doc(db,'companies',P.cid,'clients',d.id))},
  newP:async()=>{const emp=$('#pe').value.trim(),q=Math.floor(+$('#pq').value),vu=+$('#pv').value,c=$('#pcr').value;
   if(!emp||!(q>=1)||!c||$('#pv').value===''||!(vu>=0)){msg='Escribe la empresa, la cantidad, el valor por paquete y el domiciliario.';return R()}
   const n=Math.max(0,...pk.map(p=>p.n||0))+1;
@@ -220,6 +228,7 @@ const A={
   note('Paquetería: '+q+' paquetes de '+emp+' ('+f(vu)+' c/u) para entregar.',c);msg='';R(1)},
  delP:async d=>{CF=null;await deleteDoc(doc(db,'companies',P.cid,'pkgs',d.id))},
  pdel:async d=>{const p=pk.find(x=>x.id==d.id);if(!p)return;await pset(p,Math.max(0,Math.min(p.qty,Math.floor(+document.getElementById('pd'+d.id).value||0))))},
+ pfin:async d=>{const p=pk.find(x=>x.id==d.id);if(!p)return;await pset(p,Math.max(0,Math.min(p.qty,Math.floor(+document.getElementById('pd'+d.id).value||0))),1)},
  pall:async d=>{const p=pk.find(x=>x.id==d.id);if(p)await pset(p,p.qty)},
  setB:async(i,j,v)=>{const h=HB().map(b=>({...b,t:[...b.t]}));h[i].t[j]=v;await hset(h);couriers.filter(c=>wk(c).includes(h[i].id)).forEach(c=>wn(c.id))},
  nameB:async(i,v)=>{const h=HB().map(b=>({...b,t:[...b.t]}));h[i].n=v.trim()||h[i].n;await hset(h)},
@@ -237,7 +246,8 @@ const A={
 };
 root.onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;try{await A[b.dataset.a](b.dataset)}catch(x){msg='Error: '+(x.code||x.message);R()}};
 root.onkeydown=e=>{if(e.key=='Enter'&&e.target.id=='lp')A.login()};
-root.onchange=e=>{const t=e.target;if(t.id=='pc')A.pct(t.value).catch(()=>{});else if(t.id=='hs'){HC=t.value;R(1)}else if(t.dataset.w){const[d,j]=t.dataset.w.split(',');if(t.value)A.setW(t.dataset.c,+d,+j,t.value).catch(()=>{})}
+root.oninput=e=>fillCli(e.target);
+root.onchange=e=>{const t=e.target;fillCli(t);if(t.id=='pc')A.pct(t.value).catch(()=>{});else if(t.id=='hs'){HC=t.value;R(1)}else if(t.dataset.w){const[d,j]=t.dataset.w.split(',');if(t.value)A.setW(t.dataset.c,+d,+j,t.value).catch(()=>{})}
  else if(t.dataset.b){const[i,j]=t.dataset.b.split(',');if(t.value)A.setB(+i,+j,t.value).catch(()=>{})}
  else if(t.dataset.bn)A.nameB(+t.dataset.bn,t.value).catch(()=>{})
  else if(t.dataset.sd){const[id,d]=t.dataset.sd.split(',');A.setD(id,+d,t.value).catch(()=>{})}
@@ -246,7 +256,7 @@ root.onchange=e=>{const t=e.target;if(t.id=='pc')A.pct(t.value).catch(()=>{});el
  else if(t.id=='e_json'&&t.files[0])readTheme(t.files[0])};
 
 /* ---------- sesión y datos en tiempo real ---------- */
-onAuthStateChanged(auth,async u=>{for(const x of unsub)x();unsub=[];P=null;CO=null;cos=[];couriers=[];orders=[];notes=[];pk=[];sec={};BR=null;ED=null;tab='ped';
+onAuthStateChanged(auth,async u=>{for(const x of unsub)x();unsub=[];P=null;CO=null;cos=[];couriers=[];orders=[];notes=[];pk=[];cli=[];sec={};BR=null;ED=null;tab='ped';
  if(!u){R();return}
  let s;try{s=await getDoc(doc(db,'users',u.uid))}catch(e){}
  if(!s||!s.exists()||!s.data().active){msg='Cuenta sin acceso.';await signOut(auth);return}
@@ -258,6 +268,7 @@ onAuthStateChanged(auth,async u=>{for(const x of unsub)x();unsub=[];P=null;CO=nu
   unsub.push(onSnapshot(doc(base,'meta','brand'),s=>{BR=s.exists()?s.data():null;R()},()=>{}));
   const pq=P.role=='admin'?query(collection(base,'pkgs'),orderBy('ts','desc'),limit(200)):query(collection(base,'pkgs'),where('c','==',u.uid),limit(60));
   unsub.push(onSnapshot(pq,s=>{pk=s.docs.map(cp);R()},()=>{}));
+  if(P.role=='admin')unsub.push(onSnapshot(collection(base,'clients'),s=>{cli=s.docs.map(cp).sort((a,b)=>String(a.n).localeCompare(String(b.n)));R()},()=>{}));
   unsub.push(onSnapshot(collection(base,'couriers'),s=>{couriers=s.docs.map(cp);R()},er));
   let nf=true;const nq=P.role=='admin'?query(collection(base,'notes'),orderBy('ts','desc'),limit(200)):query(collection(base,'notes'),where('to','==',u.uid),limit(60));
   unsub.push(onSnapshot(nq,s=>{notes=s.docs.map(cp);if(!nf&&P.role=='courier')s.docChanges().forEach(c=>{if(c.type=='added'){msg=c.doc.data().t;if(navigator.vibrate)navigator.vibrate(300)}});nf=false;R()},()=>{}));

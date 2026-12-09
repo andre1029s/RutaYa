@@ -3,6 +3,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Ruta</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#1f2933">
 <style>
 :root{--bg:#f6f7f8;--sf:#fff;--ink:#1c1f23;--mut:#6b7280;--ln:#e3e6ea;--ac:#1f2933;--on:#fff;--ok:#3f7a5a;--bad:#a33a3a;--info:#4a5d78;--warn:#7a6a3a;--font:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
 @media(prefers-color-scheme:dark){:root{--bg:#121417;--sf:#1b1e22;--ink:#eceff2;--mut:#98a1ab;--ln:#2a2f35;--ac:#e8ebee;--on:#14171a;--ok:#7bc09a;--bad:#e08a8a;--info:#9fb4d0;--warn:#cdbf86}}
@@ -41,14 +44,17 @@ input[type=checkbox]{flex:none;width:20px;height:20px;padding:0}input[type=file]
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import{getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,onAuthStateChanged,updatePassword}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import{getFirestore,doc,getDoc,updateDoc,addDoc,deleteDoc,collection,query,where,limit,orderBy,onSnapshot,writeBatch,serverTimestamp,setDoc}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import{getFirestore,doc,getDoc,updateDoc,addDoc,deleteDoc,collection,query,where,limit,orderBy,onSnapshot,writeBatch,serverTimestamp,setDoc,arrayUnion}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import{getMessaging,getToken,isSupported}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js";
 
 /* Configuración del proyecto Firebase */
 const CFG={apiKey:"AIzaSyAMc37b6dJvyW0zJFp4m9hg3anraRyvtjs",authDomain:"domicilios-ffdba.firebaseapp.com",projectId:"domicilios-ffdba",appId:"1:92336269250:web:913f1d4d201e1e5e65985b"};
 const BRAND="Ruta";
+const VAPID="BMNm6vzXGL5OX3ZWutP_3iaJpOqS5MT0UYq7qcgeqCQ014ZerPcF5jieyom2BFC3DITYxHGvODFSQ6GcreCBsXU";
 
 const app0=initializeApp(CFG),auth=getAuth(app0),db=getFirestore(app0);
 const $=s=>document.querySelector(s),root=$('#app');
+let SWR=null;if('serviceWorker'in navigator)navigator.serviceWorker.register('./firebase-messaging-sw.js').then(x=>SWR=x).catch(()=>{});
 const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const mk=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const mail=(u,c)=>c?`${mk(u)}.${mk(c)}@rutaapp.com`:String(u).trim();
@@ -167,12 +173,16 @@ const cFila=()=>{const q=queue(),id=auth.currentUser.uid,p=q.findIndex(x=>x.id==
 
 const TB={admin:[['ped','Pedidos'],['cli','Clientes'],['dom','Domiciliarios'],['fila','Turnos'],['sem','Horarios'],['his','Historial'],['paq','Paquetería'],['not','Avisos'],['liq','Liquidación']],courier:[['ped','Mis pedidos'],['fila','Mi turno'],['paq','Paquetes'],['sem','Mi horario'],['not','Avisos']],super:[]};
 const V={admin:{ped:aPed,cli:aCli,dom:aDom,fila:aFila,sem:aSem,his:aHis,paq:aPaq,not:aNot,liq:aLiq},courier:{ped:cPed,fila:cFila,sem:cSem,paq:cPaq,not:cNot},super:{ped:sup}};
+const reg=async()=>{if(VAPID.startsWith('PEGA')||!(await isSupported()))return 0;const w=SWR||await navigator.serviceWorker.ready,t=await getToken(getMessaging(app0),{vapidKey:VAPID,serviceWorkerRegistration:w});await setDoc(doc(db,'tokens',auth.currentUser.uid),{cid:P.cid||'',tokens:arrayUnion(t)},{merge:true});return 1};
+const ntfBox=()=>{if(P.role=='super')return'';const ios=/iphone|ipad/i.test(navigator.userAgent),inst=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+ if(ios&&!inst)return'<p class="note">Para recibir notificaciones, toca Compartir y luego Agregar a pantalla de inicio.</p>';
+ return'Notification'in window&&Notification.permission=='default'?'<p class="note"><button class="pr" data-a="notif">Activar notificaciones</button></p>':''};
 const view=()=>{if(!P)return login();
  const dl=new Date().toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
  const hd=`<div class="card"><div class="hd"><div style="display:flex;align-items:center;gap:8px;min-width:0">${BR&&BR.logo?`<img class="lg" alt="" src="${BR.logo}">`:''}<h1>${esc(CO?CO.name:BRAND)}</h1></div><button data-a="out">Salir</button></div><p class="mut" style="margin:6px 0 0">${esc(dl.charAt(0).toUpperCase()+dl.slice(1))}</p></div>`;
  const nav=`<nav>${TB[P.role].filter(t=>mod(t[0])).map(t=>`<button class="${tab==t[0]?'on':''}" data-a="tab" data-t="${t[0]}">${t[1]}</button>`).join('')}</nav>`;
  if(P.role!='super'&&!CO)return hd+'<p class="mut">Cargando...</p>';
- const v=V[P.role];return hd+nav+(msg?`<p class="note">${esc(msg)}</p>`:'')+(mod(tab)&&v[tab]||v.ped)()};
+ const v=V[P.role];return hd+ntfBox()+nav+(msg?`<p class="note">${esc(msg)}</p>`:'')+(mod(tab)&&v[tab]||v.ped)()};
 
 function R(clear){applyTheme();const sv={},ae=document.activeElement;
  root.querySelectorAll('[id]').forEach(i=>{if(i.type=='file')return;if('value'in i)sv[i.id]=i.type=='checkbox'?i.checked:i.value});
@@ -221,6 +231,10 @@ const A={
   const b=writeBatch(db);b.update(doc(db,'users',d.id),{active:false});b.delete(doc(db,'companies',P.cid,'couriers',d.id));await b.commit()},
  leaveA:async d=>{await updateDoc(doc(db,'companies',P.cid,'couriers',d.id),{q:null})},
  pay:async d=>{const t=day(),b=writeBatch(db);orders.filter(o=>o.c==d.id&&o.st==3&&!o.pg&&(o.f||o.d)==t).forEach(o=>b.update(od(o.id),{pg:true}));pk.filter(p=>p.c==d.id&&p.del>(p.pgn||0)).forEach(p=>b.update(doc(db,'companies',P.cid,'pkgs',p.id),{pgn:p.del}));await b.commit();note('Pago registrado a '+cn(d.id)+'.')},
+ notif:async()=>{if(VAPID.startsWith('PEGA')){msg='Falta la clave VAPID en el archivo.';return R()}
+  if(!(await isSupported())){msg='Este navegador no admite notificaciones. En iPhone, instala la app primero.';return R()}
+  if(await Notification.requestPermission()!='granted'){msg='Permiso de notificaciones rechazado.';return R()}
+  msg=(await reg())?'Notificaciones activadas.':'No se pudo activar.';R()},
  edit:async d=>{ED=d.id;const s=await getDoc(doc(db,'companies',d.id,'meta','brand'));pend=s.exists()?{logo:s.data().logo||'',bg:s.data().bg||''}:{logo:'',bg:''};R(1)},
  noEd:()=>{ED=null;R(1)},rmLogo:()=>{pend.logo='';R()},rmBg:()=>{pend.bg='';R()},
  saveCo:async()=>{const g=x=>document.getElementById(x),v=g('e_v').value.split(',').map(x=>x.trim()).filter(Boolean),n=g('e_n').value.trim();
@@ -280,7 +294,7 @@ onAuthStateChanged(auth,async u=>{for(const x of unsub)x();unsub=[];P=null;CO=nu
  if(!u){R();return}
  let s;try{s=await getDoc(doc(db,'users',u.uid))}catch(e){}
  if(!s||!s.exists()||!s.data().active){msg='Cuenta sin acceso.';await signOut(auth);return}
- P=s.data();
+ P=s.data();if('Notification'in window&&Notification.permission=='granted')setTimeout(()=>reg().catch(()=>{}),1500);
  const er=()=>{msg='Sin acceso.';A.out({keep:1})},cp=d=>({id:d.id,...d.data({serverTimestamps:'estimate'})});
  if(P.role=='super')unsub.push(onSnapshot(collection(db,'companies'),s=>{cos=s.docs.map(cp).filter(c=>c.active);cos.forEach(c=>{if(sec[c.id]===undefined){sec[c.id]='';getDoc(doc(db,'companies',c.id,'meta','secret')).then(x=>{sec[c.id]=x.exists()?x.data().admin||'':'';R()}).catch(()=>{})}});R()},er));
  else{const base=doc(db,'companies',P.cid);

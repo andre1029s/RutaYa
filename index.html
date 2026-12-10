@@ -319,7 +319,7 @@ onAuthStateChanged(auth,async u=>{for(const x of unsub)x();unsub=[];P=null;CO=nu
  let s;try{s=await getDoc(doc(db,'users',u.uid))}catch(e){}
  if(!s||!s.exists()||!s.data().active){msg='Cuenta sin acceso.';await signOut(auth);return}
  P=s.data();if('Notification'in window&&Notification.permission=='granted')setTimeout(()=>reg().catch(()=>{}),1500);
- const er=()=>{msg='Sin acceso.';A.out({keep:1})},ie=()=>{msg='Falta crear un índice en Firestore.';R()},cp=d=>({id:d.id,...d.data({serverTimestamps:'estimate'})});
+ const ie=e=>{msg=(e&&e.code=='failed-precondition'?'Falta crear un índice en Firestore. ':'Error de datos: ')+((e&&e.code)||'');R()},er=e=>{if(e&&e.code&&e.code!='permission-denied')return ie(e);msg='Sin acceso.';A.out({keep:1})},cp=d=>({id:d.id,...d.data({serverTimestamps:'estimate'})});
  if(P.role=='super')unsub.push(onSnapshot(collection(db,'companies'),s=>{cos=s.docs.map(cp).filter(c=>c.active);cos.forEach(c=>{if(!secL[c.id]){secL[c.id]=1;unsub.push(onSnapshot(doc(db,'companies',c.id,'meta','secret'),x=>{sec[c.id]=x.exists()?x.data().admin||'':'';R()},()=>{}))}});R()},er));
  else{const base=doc(db,'companies',P.cid);
   unsub.push(onSnapshot(base,s=>{CO=s.exists()&&s.data().active?s.data():null;if(!CO)return er();R()},er));
@@ -327,13 +327,13 @@ onAuthStateChanged(auth,async u=>{for(const x of unsub)x();unsub=[];P=null;CO=nu
   const pq=P.role=='admin'?query(collection(base,'pkgs'),orderBy('ts','desc'),limit(60)):query(collection(base,'pkgs'),where('c','==',u.uid),orderBy('ts','desc'),limit(20));
   unsub.push(onSnapshot(pq,s=>{pk=s.docs.map(cp);R()},ie));
   if(P.role=='admin')unsub.push(onSnapshot(collection(base,'clients'),s=>{cli=s.docs.map(cp).sort((a,b)=>String(a.n).localeCompare(String(b.n)));R()},()=>{}));
-  unsub.push(onSnapshot(collection(base,'couriers'),s=>{couriers=s.docs.map(cp);R()},er));
+  unsub.push(onSnapshot(collection(base,'couriers'),s=>{couriers=s.docs.map(cp);R()},ie));
   let nf=true;const nq=P.role=='admin'?query(collection(base,'notes'),where('d','==',day()),limit(150)):query(collection(base,'notes'),where('to','==',u.uid),where('d','==',day()),limit(30));
   unsub.push(onSnapshot(nq,s=>{notes=s.docs.map(cp);if(!nf&&P.role=='courier')s.docChanges().forEach(c=>{if(c.type=='added'){msg=c.doc.data().t;if(navigator.vibrate)navigator.vibrate(300)}});nf=false;R()},()=>{}));
   let first=true;
   const oq=P.role=='admin'?query(collection(base,'orders'),or(where('d','==',day()),where('f','==',day()),where('st','<',3)),limit(300)):query(collection(base,'orders'),where('c','==',u.uid),orderBy('ts','desc'),limit(25));
   unsub.push(onSnapshot(oq,s=>{orders=s.docs.map(cp);
    
-   first=false;R()},P.role=='admin'?er:ie))}
+   first=false;R()},ie))}
  R()});
 </script></body></html>

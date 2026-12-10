@@ -331,9 +331,8 @@ onAuthStateChanged(auth,async u=>{for(const x of unsub)x();unsub=[];P=null;CO=nu
   let nf=true;const nq=P.role=='admin'?query(collection(base,'notes'),where('d','==',day()),limit(150)):query(collection(base,'notes'),where('to','==',u.uid),where('d','==',day()),limit(30));
   unsub.push(onSnapshot(nq,s=>{notes=s.docs.map(cp);if(!nf&&P.role=='courier')s.docChanges().forEach(c=>{if(c.type=='added'){msg=c.doc.data().t;if(navigator.vibrate)navigator.vibrate(300)}});nf=false;R()},()=>{}));
   let first=true;
-  const oq=P.role=='admin'?query(collection(base,'orders'),or(where('d','==',day()),where('f','==',day()),where('st','<',3)),limit(300)):query(collection(base,'orders'),where('c','==',u.uid),orderBy('ts','desc'),limit(25));
-  unsub.push(onSnapshot(oq,s=>{orders=s.docs.map(cp);
-   
-   first=false;R()},ie))}
+  if(P.role=='admin'){const oc=collection(base,'orders'),A3=[[],[],[]],mg=()=>{const m={};A3.forEach(a=>a.forEach(o=>{m[o.id]=o}));orders=Object.values(m);R()};
+   [query(oc,where('d','==',day()),limit(300)),query(oc,where('f','==',day()),limit(300)),query(oc,where('st','<',3),limit(300))].forEach((q,i)=>unsub.push(onSnapshot(q,x=>{A3[i]=x.docs.map(cp);mg()},ie)))}
+  else unsub.push(onSnapshot(query(collection(base,'orders'),where('c','==',u.uid),orderBy('ts','desc'),limit(25)),x=>{orders=x.docs.map(cp);R()},ie))}
  R()});
 </script></body></html>
